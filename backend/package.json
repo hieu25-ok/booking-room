@@ -1,0 +1,17 @@
+{
+  "name": "mock-backend-room-booking",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "setup": "npm ci",
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "express": "5.3.0",
+    "swagger-ui-express": "5.0.1"
+  }
+}
