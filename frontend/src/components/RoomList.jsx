@@ -1,4 +1,6 @@
-function RoomList({ rooms }) {
+import RoomSlot from "./RoomSlot.jsx";
+
+function RoomList({ rooms, canBook, busy, openSlotId, onOpenSlot, onCloseSlot, onBook }) {
   return (
     <ul className="card-list room-list">
       {rooms.map((room) => (
@@ -8,12 +10,17 @@ function RoomList({ rooms }) {
           <p>Capacity: {room.capacity} people</p>
           <ul className="slot-list" aria-label={`Time slots for ${room.name}`}>
             {room.slots.map((slot) => (
-              <li key={slot.id} className="slot">
-                <span>{slot.startsAt}–{slot.endsAt}</span>
-                <span className={slot.available ? "badge badge-free" : "badge badge-taken"}>
-                  {slot.available ? "Free" : "Taken"}
-                </span>
-              </li>
+              <RoomSlot
+                key={slot.id}
+                room={room}
+                slot={slot}
+                canBook={canBook}
+                busy={busy}
+                isOpen={slot.id === openSlotId}
+                onOpen={() => onOpenSlot(slot.id)}
+                onClose={onCloseSlot}
+                onBook={(values) => onBook(room, slot, values)}
+              />
             ))}
           </ul>
         </li>

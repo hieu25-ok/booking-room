@@ -34,7 +34,7 @@ describe("request", () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(409);
     expect(error.code).toBe("SLOT_TAKEN");
-    expect(error.message).toBe("This time slot has just been booked by someone else.");
+    expect(error.message).toBe("This time slot has just been taken.");
   });
 
   it("reports a network failure as an ApiError with status 0", async () => {

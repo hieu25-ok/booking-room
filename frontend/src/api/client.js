@@ -28,7 +28,7 @@ const ERROR_MESSAGES = {
   UNAUTHENTICATED: "Your session has expired. Please sign in again.",
   FORBIDDEN: "You don't have permission to do this.",
   NOT_FOUND: "The requested record was not found.",
-  SLOT_TAKEN: "This time slot has just been booked by someone else.",
+  SLOT_TAKEN: "This time slot has just been taken.",
   CAPACITY_EXCEEDED: "There are too many attendees for this room.",
   ALREADY_CANCELLED: "This booking has already been cancelled.",
   INTERNAL_ERROR: "The server ran into a problem. Please try again.",

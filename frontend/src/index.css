@@ -71,8 +71,8 @@ button {
   color: var(--color-on-primary);
   cursor: pointer;
 }
-button:hover:not(:disabled) { background: var(--color-primary-hover); }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:hover:not(:disabled, [aria-disabled="true"]) { background: var(--color-primary-hover); }
+button:disabled, button[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 
 .button-secondary {
   background: transparent;
@@ -93,6 +93,7 @@ input {
   background: var(--color-surface);
   color: inherit;
 }
+input[aria-invalid="true"] { border-color: var(--color-danger); }
 
 /* ===== Sign-in form ===== */
 .login {
@@ -109,13 +110,16 @@ input {
 .login h2 { font-size: 1.125rem; }
 
 /* ===== Messages ===== */
-.error {
+.error, .success {
   padding: var(--space-3);
   border: 1px solid currentColor;
   border-radius: var(--radius);
-  color: var(--color-danger);
-  background: var(--color-danger-bg);
 }
+.error { color: var(--color-danger); background: var(--color-danger-bg); }
+.success { color: var(--color-success); background: var(--color-success-bg); }
+main > .error, main > .success { margin-bottom: var(--space-4); }
+
+.field-error { color: var(--color-danger); font-size: 0.875rem; }
 
 /* ===== Rooms and bookings ===== */
 section { margin-bottom: var(--space-6); }
@@ -155,6 +159,16 @@ section h2 { margin-bottom: var(--space-3); font-size: 1.25rem; }
   padding: var(--space-2) 0;
   border-top: 1px solid var(--color-border);
 }
+
+.slot-action { margin-left: auto; }
+
+.inline-form {
+  display: grid;
+  gap: var(--space-3);
+  flex-basis: 100%; /* its own line under the slot */
+  padding: var(--space-2) 0;
+}
+.form-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .badge {
   padding: 0 var(--space-2);

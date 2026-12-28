@@ -1,13 +1,19 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Dashboard from "./Dashboard.jsx";
 import * as bookingApi from "../api/booking.js";
 import { ApiError } from "../api/client.js";
+import { useAuth } from "../auth/AuthContext.js";
 
 vi.mock("../api/booking.js", () => ({
   getRooms: vi.fn(),
   getBookings: vi.fn(),
+  createBooking: vi.fn(),
+}));
+
+vi.mock("../auth/AuthContext.js", () => ({
+  useAuth: vi.fn(),
 }));
 
 const ROOMS = [
@@ -33,7 +39,8 @@ const BOOKING = {
 };
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  vi.mocked(useAuth).mockReturnValue({ isEditor: true });
   vi.mocked(bookingApi.getRooms).mockResolvedValue(ROOMS);
   vi.mocked(bookingApi.getBookings).mockResolvedValue([]);
 });
@@ -88,5 +95,144 @@ describe("Dashboard lists", () => {
     expect(await screen.findByText("Vltava")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(bookingApi.getRooms).toHaveBeenCalledTimes(2);
+  });
+});
+
+const BOOK_BUTTON = { name: "Book Vltava 10:00–12:00" };
+
+// Opens the form for the free slot and fills it in
+async function fillForm(user, { purpose = "Team meeting", attendees = "3" } = {}) {
+  await user.click(await screen.findByRole("button", BOOK_BUTTON));
+  if (purpose) await user.type(screen.getByLabelText("Purpose"), purpose);
+  if (attendees) await user.type(screen.getByLabelText(/Number of attendees/), attendees);
+}
+
+const confirmButton = () => screen.getByRole("button", { name: "Confirm booking" });
+
+describe("Creating a booking", () => {
+  it("shows no Book buttons to a user who is not an editor", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isEditor: false });
+    render(<Dashboard />);
+    expect(await screen.findByText("Vltava")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Book/ })).not.toBeInTheDocument();
+  });
+
+  it("offers Book only for free slots", async () => {
+    render(<Dashboard />);
+    expect(await screen.findByRole("button", BOOK_BUTTON)).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Book Vltava 12:00–14:00" })).not.toBeInTheDocument();
+  });
+
+  it("reports success, closes the form and refreshes both lists", async () => {
+    vi.mocked(bookingApi.createBooking).mockResolvedValue({ id: "b1" });
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillForm(user, { purpose: "  Team meeting  " });
+    await user.click(confirmButton());
+
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("You booked Vltava for 10:00–12:00.");
+    expect(status).toHaveFocus();
+    expect(bookingApi.createBooking).toHaveBeenCalledWith({ slotId: "r1-10", purpose: "Team meeting", attendees: 3 });
+    expect(screen.queryByLabelText("Purpose")).not.toBeInTheDocument();
+    expect(bookingApi.getRooms).toHaveBeenCalledTimes(2);
+    expect(bookingApi.getBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it("when the slot was taken, explains it, does not report success and refreshes the rooms", async () => {
+    vi.mocked(bookingApi.createBooking).mockRejectedValue(
+      new ApiError(409, "This time slot has just been taken.", "SLOT_TAKEN")
+    );
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillForm(user);
+    await user.click(confirmButton());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This time slot has just been taken.");
+    expect(screen.queryByText(/You booked/)).not.toBeInTheDocument();
+    expect(bookingApi.getRooms).toHaveBeenCalledTimes(2);
+  });
+
+  it("when there are too many attendees, shows it at the field and keeps the values", async () => {
+    vi.mocked(bookingApi.createBooking).mockRejectedValue(
+      new ApiError(409, "There are too many attendees for this room.", "CAPACITY_EXCEEDED")
+    );
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillForm(user);
+    await user.click(confirmButton());
+
+    const attendees = screen.getByLabelText(/Number of attendees/);
+    expect(await screen.findByRole("alert")).toHaveTextContent("There are too many attendees for this room.");
+    expect(attendees).toHaveAccessibleDescription("There are too many attendees for this room.");
+    expect(attendees).toHaveValue(3);
+    expect(attendees).toHaveFocus();
+    expect(screen.getByLabelText("Purpose")).toHaveValue("Team meeting");
+    expect(screen.queryByText(/You booked/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [500, "INTERNAL_ERROR", "The server ran into a problem. Please try again."],
+    [403, "FORBIDDEN", "You don't have permission to do this."],
+  ])("on %i shows the error, keeps the values and does not report success", async (status, code, message) => {
+    vi.mocked(bookingApi.createBooking).mockRejectedValue(new ApiError(status, message, code));
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillForm(user);
+    await user.click(confirmButton());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByText(/You booked/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Purpose")).toHaveValue("Team meeting");
+    expect(confirmButton()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it.each([
+    ["a short purpose", { purpose: "ab" }, "Purpose must have 3 to 100 characters."],
+    ["a purpose with only spaces", { purpose: "     " }, "Purpose must have 3 to 100 characters."],
+    ["no attendees", { attendees: "" }, "Enter a whole number of at least 1."],
+    ["a decimal number", { attendees: "2.5" }, "Enter a whole number of at least 1."],
+    ["more attendees than the capacity", { attendees: "5" }, "This room allows at most 4 people."],
+  ])("does not send a request with %s", async (_, values, message) => {
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillForm(user, values);
+    await user.click(confirmButton());
+
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
+    expect(bookingApi.createBooking).not.toHaveBeenCalled();
+  });
+
+  it("sends only one request for repeated clicks", async () => {
+    let finish;
+    vi.mocked(bookingApi.createBooking).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillForm(user);
+
+    const button = confirmButton();
+    act(() => { // both clicks happen before React renders again
+      button.click();
+      button.click();
+    });
+    await user.click(button);
+
+    expect(bookingApi.createBooking).toHaveBeenCalledTimes(1);
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText(/You booked/)).not.toBeInTheDocument();
+
+    await act(async () => finish({ id: "b1" }));
+    expect(screen.getByRole("status")).toHaveTextContent("You booked Vltava");
+  });
+
+  it("closes the form without a request and returns focus to the Book button", async () => {
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillForm(user);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(screen.queryByLabelText("Purpose")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", BOOK_BUTTON)).toHaveFocus();
+    expect(bookingApi.createBooking).not.toHaveBeenCalled();
   });
 });
