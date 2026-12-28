@@ -328,3 +328,65 @@ describe("Cancelling a booking", () => {
     expect(screen.queryByRole("button", CANCEL_BUTTON)).not.toBeInTheDocument();
   });
 });
+
+describe("Room filter", () => {
+  const BIG_ROOM = { id: "r3", name: "Morava", description: "Lecture room", capacity: 30, slots: [] };
+
+  beforeEach(() => {
+    vi.mocked(bookingApi.getRooms).mockResolvedValue([...ROOMS, BIG_ROOM]);
+  });
+
+  it("shows only rooms for at least the entered number of people", async () => {
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    const filter = await screen.findByLabelText("Show rooms for at least (people)");
+
+    await user.type(filter, "4"); // equal to the capacity of Vltava
+    expect(screen.getByText("Showing 2 of 2 rooms")).toBeInTheDocument();
+
+    await user.clear(filter);
+    await user.type(filter, "5");
+    expect(screen.queryByText("Vltava")).not.toBeInTheDocument();
+    expect(screen.getByText("Morava")).toBeInTheDocument();
+
+    await user.clear(filter);
+    expect(screen.getByText("Vltava")).toBeInTheDocument();
+  });
+
+  it("explains when no room is large enough and keeps the filter", async () => {
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await user.type(await screen.findByLabelText("Show rooms for at least (people)"), "99");
+    expect(screen.getByText("No room is large enough.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Show rooms for at least (people)")).toHaveValue(99);
+  });
+
+  it("keeps the room details of bookings in rooms that are filtered out", async () => {
+    vi.mocked(bookingApi.getBookings).mockResolvedValue([BOOKING]);
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await user.type(await screen.findByLabelText("Show rooms for at least (people)"), "10");
+    expect(within(roomsSection()).queryByText("Vltava")).not.toBeInTheDocument();
+    expect(within(bookingsSection()).getByText("Vltava")).toBeInTheDocument();
+  });
+});
+
+describe("Coordinator", () => {
+  it("sees the owner of every booking and can cancel it, but cannot book", async () => {
+    vi.mocked(useAuth).mockReturnValue({ isEditor: false, isCoordinator: true });
+    vi.mocked(bookingApi.getBookings).mockResolvedValue([BOOKING]);
+    vi.mocked(bookingApi.cancelBooking).mockResolvedValue({ ...BOOKING, status: "cancelled" });
+    const user = userEvent.setup();
+    render(<Dashboard />);
+
+    const bookings = within(screen.getByRole("region", { name: "All bookings" }));
+    expect(await bookings.findByText("alice")).toBeInTheDocument();
+    expect(screen.queryByRole("button", BOOK_BUTTON)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", CANCEL_BUTTON));
+    await user.type(screen.getByLabelText("Reason for cancelling"), "Maintenance");
+    await user.click(screen.getByRole("button", { name: "Confirm cancellation" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("was cancelled.");
+    expect(bookingApi.cancelBooking).toHaveBeenCalledWith("b1", "Maintenance");
+  });
+});

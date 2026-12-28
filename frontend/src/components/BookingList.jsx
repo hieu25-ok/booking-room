@@ -1,6 +1,16 @@
 import BookingItem from "./BookingItem.jsx";
 
-function BookingList({ bookings, slotDetails, canCancel, busy, openBookingId, onOpenBooking, onClose, onCancelBooking }) {
+function BookingList({
+  bookings,
+  slotDetails,
+  showOwner,
+  canCancel,
+  busy,
+  openBookingId,
+  onOpenBooking,
+  onClose,
+  onCancelBooking,
+}) {
   return (
     <ul className="card-list">
       {bookings.map((booking) => (
@@ -8,6 +18,7 @@ function BookingList({ bookings, slotDetails, canCancel, busy, openBookingId, on
           key={booking.id}
           booking={booking}
           slot={slotDetails[booking.slotId]}
+          showOwner={showOwner}
           canCancel={canCancel}
           busy={busy}
           isOpen={booking.id === openBookingId}

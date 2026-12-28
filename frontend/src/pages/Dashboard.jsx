@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext.js";
 import BookingList from "../components/BookingList.jsx";
 import ListSection from "../components/ListSection.jsx";
 import Notice from "../components/Notice.jsx";
+import RoomFilter from "../components/RoomFilter.jsx";
 import RoomList from "../components/RoomList.jsx";
 import { useResource } from "../hooks/useResource.js";
 
@@ -15,10 +16,11 @@ function getSlotDetails(rooms) {
 }
 
 function Dashboard() {
-  const { isEditor } = useAuth();
+  const { isEditor, isCoordinator } = useAuth();
   const rooms = useResource(getRooms);
   const bookings = useResource(getBookings);
   const [openFormId, setOpenFormId] = useState(null); // id of the slot or booking whose form is open
+  const [minPeople, setMinPeople] = useState(""); // room filter, a string while editing
   const [notice, setNotice] = useState(null); // { type: "success" | "error", text }
   const [busy, setBusy] = useState(false); // disables the controls while a change is being sent
   const busyRef = useRef(false); // changes immediately, so it also stops a second call before the next render
@@ -30,6 +32,11 @@ function Dashboard() {
 
   function closeForm() {
     setOpenFormId(null);
+  }
+
+  function handleFilterChange(value) {
+    setMinPeople(value);
+    closeForm(); // the room with the open form may be filtered out
   }
 
   // Runs one change at a time. A conflict means the screen is out of date, so both lists are loaded again.
@@ -73,6 +80,8 @@ function Dashboard() {
   // Wait for the first load of the rooms, otherwise bookings would briefly appear without a room name
   const roomsPending = rooms.loading && !rooms.data;
 
+  const shownRooms = rooms.data?.filter((room) => room.capacity >= Number(minPeople)); // "" is 0 and shows all rooms
+
   return (
     <>
       <Notice notice={notice} />
@@ -80,14 +89,23 @@ function Dashboard() {
       <ListSection
         id="rooms-heading"
         title="Rooms today"
+        toolbar={rooms.data && (
+          <RoomFilter
+            value={minPeople}
+            onChange={handleFilterChange}
+            disabled={busy}
+            shownCount={shownRooms.length}
+            totalCount={rooms.data.length}
+          />
+        )}
         loading={rooms.loading}
         error={rooms.error}
         onRetry={rooms.reload}
-        items={rooms.data}
-        emptyText="There are no rooms."
+        items={shownRooms}
+        emptyText={rooms.data?.length > 0 ? "No room is large enough." : "There are no rooms."}
       >
         <RoomList
-          rooms={rooms.data}
+          rooms={shownRooms}
           canBook={isEditor}
           busy={busy}
           openSlotId={openFormId}
@@ -99,17 +117,18 @@ function Dashboard() {
 
       <ListSection
         id="bookings-heading"
-        title="My bookings"
+        title={isCoordinator ? "All bookings" : "My bookings"}
         loading={bookings.loading || roomsPending}
         error={bookings.error}
         onRetry={bookings.reload}
         items={roomsPending ? null : bookings.data}
-        emptyText="You have no bookings yet."
+        emptyText={isCoordinator ? "There are no bookings yet." : "You have no bookings yet."}
       >
         <BookingList
           bookings={bookings.data}
           slotDetails={getSlotDetails(rooms.data ?? [])}
-          canCancel={isEditor}
+          showOwner={isCoordinator}
+          canCancel={isEditor || isCoordinator}
           busy={busy}
           openBookingId={openFormId}
           onOpenBooking={openForm}

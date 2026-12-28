@@ -2,7 +2,7 @@ import { useRef } from "react";
 import CancelForm from "./CancelForm.jsx";
 
 // slot is missing when the rooms could not be loaded
-function BookingItem({ booking, slot, canCancel, busy, isOpen, onOpen, onClose, onCancelBooking }) {
+function BookingItem({ booking, slot, showOwner, canCancel, busy, isOpen, onOpen, onClose, onCancelBooking }) {
   const cancelButtonRef = useRef(null);
   const isConfirmed = booking.status === "confirmed";
   const roomName = slot ? slot.roomName : "Room details unavailable";
@@ -18,6 +18,12 @@ function BookingItem({ booking, slot, canCancel, busy, isOpen, onOpen, onClose, 
     <li className="card">
       <h3>{roomName}</h3>
       <dl className="booking-details">
+        {showOwner && (
+          <div>
+            <dt>Booked by</dt>
+            <dd>{booking.ownerId}</dd>
+          </div>
+        )}
         <div>
           <dt>Time</dt>
           <dd>{time}</dd>

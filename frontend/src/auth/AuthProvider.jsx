@@ -41,6 +41,7 @@ function AuthProvider({ children }) {
     user,
     sessionMessage,
     isEditor: user?.role === "editor",
+    isCoordinator: user?.role === "coordinator",
     login,
     logout,
   };
