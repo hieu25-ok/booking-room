@@ -41,6 +41,82 @@ h1, h2, h3, p { margin: 0; }
   padding: var(--space-4);
 }
 
+/* ===== Header ===== */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+.app-header h1 { font-size: 1.25rem; }
+.user-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ===== Buttons and fields ===== */
+button {
+  font: inherit;
+  min-height: 44px; /* large enough for touch */
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--color-primary-hover); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.button-secondary {
+  background: transparent;
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.button-secondary:hover:not(:disabled) { color: var(--color-on-primary); }
+
+.field { display: grid; gap: var(--space-1); }
+
+input {
+  font: inherit;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: inherit;
+}
+
+/* ===== Sign-in form ===== */
+.login {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 360px;
+  margin: 10vh auto 0;
+  padding: var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.login h1 { font-size: 1.5rem; }
+.login h2 { font-size: 1.125rem; }
+
+/* ===== Messages ===== */
+.error {
+  padding: var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
 /* Visible focus for every element when using a keyboard */
 :focus-visible {
   outline: 3px solid var(--color-primary);
@@ -50,4 +126,5 @@ h1, h2, h3, p { margin: 0; }
 /* ===== Larger screens ===== */
 @media (min-width: 768px) {
   #root { padding: var(--space-6); }
+  .app-header h1 { font-size: 1.5rem; }
 }

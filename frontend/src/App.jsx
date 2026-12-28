@@ -1,8 +1,33 @@
+import AuthProvider from "./auth/AuthProvider.jsx";
+import { useAuth } from "./auth/AuthContext.js";
+import Header from "./components/Header.jsx";
+import LoginForm from "./components/LoginForm.jsx";
+
+function AppContent() {
+  const { user } = useAuth();
+  if (!user) {
+    return (
+      <main>
+        <LoginForm />
+      </main>
+    );
+  }
+
+  return (
+    <>
+      <Header />
+      <main>
+        <p>Rooms and bookings will be shown here.</p>
+      </main>
+    </>
+  );
+}
+
 function App() {
   return (
-    <main>
-      <h1>Room booking</h1>
-    </main>
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
 
