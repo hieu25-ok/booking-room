@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { createBooking, getBookings, getRooms } from "../api/booking.js";
+import { cancelBooking, createBooking, getBookings, getRooms } from "../api/booking.js";
 import { useAuth } from "../auth/AuthContext.js";
 import BookingList from "../components/BookingList.jsx";
 import ListSection from "../components/ListSection.jsx";
@@ -18,40 +18,56 @@ function Dashboard() {
   const { isEditor } = useAuth();
   const rooms = useResource(getRooms);
   const bookings = useResource(getBookings);
-  const [openSlotId, setOpenSlotId] = useState(null); // the slot whose booking form is open
+  const [openFormId, setOpenFormId] = useState(null); // id of the slot or booking whose form is open
   const [notice, setNotice] = useState(null); // { type: "success" | "error", text }
   const [busy, setBusy] = useState(false); // disables the controls while a change is being sent
   const busyRef = useRef(false); // changes immediately, so it also stops a second call before the next render
 
-  function reloadAll() {
-    rooms.reload();
-    bookings.reload();
-  }
-
-  function handleOpenSlot(slotId) {
+  function openForm(id) {
     setNotice(null);
-    setOpenSlotId(slotId);
+    setOpenFormId(id);
   }
 
-  async function handleBook(room, slot, values) {
+  function closeForm() {
+    setOpenFormId(null);
+  }
+
+  // Runs one change at a time. A conflict means the screen is out of date, so both lists are loaded again.
+  // Any other error is thrown back to the open form, which shows it and keeps the entered values.
+  async function runAction(send, { successText, conflictCode, conflictHint }) {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setNotice(null);
     try {
-      await createBooking({ slotId: slot.id, ...values });
-      setOpenSlotId(null);
-      setNotice({ type: "success", text: `You booked ${room.name} for ${slot.startsAt}–${slot.endsAt}.` });
-      reloadAll();
+      await send();
+      setNotice({ type: "success", text: successText });
     } catch (err) {
-      if (err.code !== "SLOT_TAKEN") throw err; // the form stays open and shows the error
-      setOpenSlotId(null);
-      setNotice({ type: "error", text: `${err.message} The rooms have been refreshed, please choose another slot.` });
-      reloadAll();
+      if (err.code !== conflictCode) throw err;
+      setNotice({ type: "error", text: `${err.message} ${conflictHint}` });
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
+    closeForm();
+    rooms.reload();
+    bookings.reload();
+  }
+
+  function handleBook(room, slot, values) {
+    return runAction(() => createBooking({ slotId: slot.id, ...values }), {
+      successText: `You booked ${room.name} for ${slot.startsAt}–${slot.endsAt}.`,
+      conflictCode: "SLOT_TAKEN",
+      conflictHint: "The rooms have been refreshed, please choose another slot.",
+    });
+  }
+
+  function handleCancelBooking(bookingId, label, reason) {
+    return runAction(() => cancelBooking(bookingId, reason), {
+      successText: `The booking ${label} was cancelled.`,
+      conflictCode: "ALREADY_CANCELLED",
+      conflictHint: "The bookings have been refreshed.",
+    });
   }
 
   // Wait for the first load of the rooms, otherwise bookings would briefly appear without a room name
@@ -74,9 +90,9 @@ function Dashboard() {
           rooms={rooms.data}
           canBook={isEditor}
           busy={busy}
-          openSlotId={openSlotId}
-          onOpenSlot={handleOpenSlot}
-          onCloseSlot={() => setOpenSlotId(null)}
+          openSlotId={openFormId}
+          onOpenSlot={openForm}
+          onCloseSlot={closeForm}
           onBook={handleBook}
         />
       </ListSection>
@@ -90,7 +106,16 @@ function Dashboard() {
         items={roomsPending ? null : bookings.data}
         emptyText="You have no bookings yet."
       >
-        <BookingList bookings={bookings.data} slotDetails={getSlotDetails(rooms.data ?? [])} />
+        <BookingList
+          bookings={bookings.data}
+          slotDetails={getSlotDetails(rooms.data ?? [])}
+          canCancel={isEditor}
+          busy={busy}
+          openBookingId={openFormId}
+          onOpenBooking={openForm}
+          onClose={closeForm}
+          onCancelBooking={handleCancelBooking}
+        />
       </ListSection>
     </>
   );

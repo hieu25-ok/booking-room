@@ -10,6 +10,7 @@ vi.mock("../api/booking.js", () => ({
   getRooms: vi.fn(),
   getBookings: vi.fn(),
   createBooking: vi.fn(),
+  cancelBooking: vi.fn(),
 }));
 
 vi.mock("../auth/AuthContext.js", () => ({
@@ -234,5 +235,96 @@ describe("Creating a booking", () => {
     expect(screen.queryByLabelText("Purpose")).not.toBeInTheDocument();
     expect(screen.getByRole("button", BOOK_BUTTON)).toHaveFocus();
     expect(bookingApi.createBooking).not.toHaveBeenCalled();
+  });
+});
+
+const CANCEL_BUTTON = { name: "Cancel booking Vltava 12:00–14:00" };
+
+describe("Cancelling a booking", () => {
+  beforeEach(() => {
+    vi.mocked(bookingApi.getBookings).mockResolvedValue([BOOKING]);
+  });
+
+  async function fillReason(user, reason) {
+    await user.click(await screen.findByRole("button", CANCEL_BUTTON));
+    await user.type(screen.getByLabelText("Reason for cancelling"), reason);
+  }
+  const confirmCancel = () => screen.getByRole("button", { name: "Confirm cancellation" });
+
+  it("sends the reason, reports success and refreshes both lists", async () => {
+    vi.mocked(bookingApi.cancelBooking).mockResolvedValue({ ...BOOKING, status: "cancelled" });
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillReason(user, " Not needed ");
+    await user.click(confirmCancel());
+
+    expect(await screen.findByRole("status")).toHaveTextContent("The booking Vltava 12:00–14:00 was cancelled.");
+    expect(bookingApi.cancelBooking).toHaveBeenCalledWith("b1", "Not needed");
+    expect(bookingApi.getRooms).toHaveBeenCalledTimes(2);
+    expect(bookingApi.getBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets the user change their mind without sending a request", async () => {
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillReason(user, "Not needed");
+    await user.click(screen.getByRole("button", { name: "Keep booking" }));
+
+    expect(screen.queryByLabelText("Reason for cancelling")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", CANCEL_BUTTON)).toHaveFocus();
+    expect(bookingApi.cancelBooking).not.toHaveBeenCalled();
+  });
+
+  it("does not send a request without a valid reason", async () => {
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillReason(user, "    ");
+    await user.click(confirmCancel());
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Reason must have 3 to 200 characters.");
+    expect(bookingApi.cancelBooking).not.toHaveBeenCalled();
+  });
+
+  it("when it was already cancelled, explains it, does not report success and refreshes both lists", async () => {
+    vi.mocked(bookingApi.cancelBooking).mockRejectedValue(
+      new ApiError(409, "This booking has already been cancelled.", "ALREADY_CANCELLED")
+    );
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillReason(user, "Not needed");
+    await user.click(confirmCancel());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This booking has already been cancelled.");
+    expect(screen.queryByText(/was cancelled\./)).not.toBeInTheDocument();
+    expect(bookingApi.getRooms).toHaveBeenCalledTimes(2);
+    expect(bookingApi.getBookings).toHaveBeenCalledTimes(2);
+  });
+
+  it("on a server error keeps the reason and does not report success", async () => {
+    vi.mocked(bookingApi.cancelBooking).mockRejectedValue(
+      new ApiError(500, "The server ran into a problem. Please try again.", "INTERNAL_ERROR")
+    );
+    const user = userEvent.setup();
+    render(<Dashboard />);
+    await fillReason(user, "Not needed");
+    await user.click(confirmCancel());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The server ran into a problem.");
+    expect(screen.getByLabelText("Reason for cancelling")).toHaveValue("Not needed");
+    expect(screen.queryByText(/was cancelled\./)).not.toBeInTheDocument();
+  });
+
+  it("offers no cancel button for a cancelled booking or to a viewer", async () => {
+    vi.mocked(bookingApi.getBookings).mockResolvedValue([{ ...BOOKING, status: "cancelled", cancelReason: "Not needed" }]);
+    const { unmount } = render(<Dashboard />);
+    expect(await screen.findByText("Cancelled")).toBeInTheDocument();
+    expect(screen.queryByRole("button", CANCEL_BUTTON)).not.toBeInTheDocument();
+    unmount();
+
+    vi.mocked(bookingApi.getBookings).mockResolvedValue([BOOKING]);
+    vi.mocked(useAuth).mockReturnValue({ isEditor: false });
+    render(<Dashboard />);
+    expect(await screen.findByText("Confirmed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", CANCEL_BUTTON)).not.toBeInTheDocument();
   });
 });

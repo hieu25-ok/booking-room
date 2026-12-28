@@ -162,6 +162,8 @@ section h2 { margin-bottom: var(--space-3); font-size: 1.25rem; }
 
 .slot-action { margin-left: auto; }
 
+.booking-action { margin-top: var(--space-3); }
+
 .inline-form {
   display: grid;
   gap: var(--space-3);

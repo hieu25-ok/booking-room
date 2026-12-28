@@ -9,6 +9,10 @@ export function validatePurpose(value) {
   return validateText(value, "Purpose", 3, 100);
 }
 
+export function validateReason(value) {
+  return validateText(value, "Reason", 3, 200);
+}
+
 // The value comes from an input, so it is a string
 export function validateAttendees(value, capacity) {
   const attendees = Number(value); // "" becomes 0 and is rejected below
