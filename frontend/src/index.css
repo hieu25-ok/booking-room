@@ -117,6 +117,62 @@ input {
   background: var(--color-danger-bg);
 }
 
+/* ===== Rooms and bookings ===== */
+section { margin-bottom: var(--space-6); }
+section h2 { margin-bottom: var(--space-3); font-size: 1.25rem; }
+.muted { color: var(--color-muted); }
+
+.load-error {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-bottom: var(--space-4);
+}
+
+.card-list, .slot-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  min-width: 0; /* lets long text wrap instead of widening the page */
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.card h3 { font-size: 1.125rem; }
+
+.slot-list { gap: 0; margin-top: var(--space-3); }
+.slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.badge {
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+}
+.badge-free { color: var(--color-success); background: var(--color-success-bg); }
+.badge-taken { color: var(--color-muted); background: var(--color-bg); }
+
+.booking-details {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+.booking-details dt { color: var(--color-muted); font-size: 0.875rem; }
+.booking-details dd { margin: 0; }
+
 /* Visible focus for every element when using a keyboard */
 :focus-visible {
   outline: 3px solid var(--color-primary);
@@ -127,4 +183,6 @@ input {
 @media (min-width: 768px) {
   #root { padding: var(--space-6); }
   .app-header h1 { font-size: 1.5rem; }
+  .room-list { grid-template-columns: repeat(3, 1fr); }
+  .booking-details { grid-template-columns: repeat(5, 1fr); }
 }

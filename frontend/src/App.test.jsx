@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App.jsx";
 import * as authApi from "./api/auth.js";
+import * as bookingApi from "./api/booking.js";
 import { ApiError, request, setAuthToken } from "./api/client.js";
 
 vi.mock("./api/auth.js", () => ({
@@ -11,11 +12,18 @@ vi.mock("./api/auth.js", () => ({
   logout: vi.fn(),
 }));
 
+vi.mock("./api/booking.js", () => ({
+  getRooms: vi.fn(),
+  getBookings: vi.fn(),
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(authApi.login).mockResolvedValue({ token: "alice-token" });
   vi.mocked(authApi.getMe).mockResolvedValue({ id: "alice", displayName: "Alice", role: "editor" });
   vi.mocked(authApi.logout).mockResolvedValue(null);
+  vi.mocked(bookingApi.getRooms).mockResolvedValue([]);
+  vi.mocked(bookingApi.getBookings).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -72,5 +80,28 @@ describe("App session", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Your session has expired. Please sign in again.");
     expect(screen.queryByText("Alice")).not.toBeInTheDocument();
+  });
+
+  it("does not show the previous user's data, even when it arrives late", async () => {
+    let sendAliceBookings;
+    vi.mocked(bookingApi.getBookings).mockReturnValueOnce(
+      new Promise((resolve) => { sendAliceBookings = resolve; })
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    await signIn(user);
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    vi.mocked(authApi.getMe).mockResolvedValue({ id: "bob", displayName: "Bob", role: "editor" });
+    await user.type(screen.getByLabelText("Username"), "bob");
+    await user.type(screen.getByLabelText("Password"), "demo-pass");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText("You have no bookings yet.")).toBeInTheDocument();
+
+    await act(async () => sendAliceBookings([
+      { id: "b1", slotId: "r1-10", purpose: "Alice's secret", attendees: 2, status: "confirmed", cancelReason: null },
+    ]));
+    expect(screen.queryByText("Alice's secret")).not.toBeInTheDocument();
+    expect(screen.getByText("You have no bookings yet.")).toBeInTheDocument();
   });
 });

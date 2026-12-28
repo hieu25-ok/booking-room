@@ -2,6 +2,7 @@ import AuthProvider from "./auth/AuthProvider.jsx";
 import { useAuth } from "./auth/AuthContext.js";
 import Header from "./components/Header.jsx";
 import LoginForm from "./components/LoginForm.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
 
 function AppContent() {
   const { user } = useAuth();
@@ -17,7 +18,7 @@ function AppContent() {
     <>
       <Header />
       <main>
-        <p>Rooms and bookings will be shown here.</p>
+        <Dashboard key={user.id} />
       </main>
     </>
   );
