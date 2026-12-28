@@ -28,7 +28,7 @@ describe("LoginForm", () => {
 
     expect(login).toHaveBeenCalledWith("alice", "wrong");
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid username or password.");
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign in" })).toHaveAttribute("aria-disabled", "false");
     expect(screen.getByLabelText("Username")).toHaveValue("alice");
   });
 
@@ -48,6 +48,6 @@ describe("LoginForm", () => {
     await user.type(screen.getByLabelText("Username"), "alice");
     await user.type(screen.getByLabelText("Password"), "demo-pass{Enter}{Enter}");
     expect(login).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Signing in…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Signing in…" })).toHaveAttribute("aria-disabled", "true");
   });
 });

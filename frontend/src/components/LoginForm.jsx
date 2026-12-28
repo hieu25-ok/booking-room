@@ -54,7 +54,7 @@ function LoginForm() {
         />
       </div>
 
-      <button type="submit" disabled={submitting}>
+      <button type="submit" aria-disabled={submitting}>
         {submitting ? "Signing in…" : "Sign in"}
       </button>
     </form>
